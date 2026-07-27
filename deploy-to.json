@@ -1,0 +1,9 @@
+{
+    "default": {
+        "ecr_repository": "localdoby-inference",
+        "iam_role_arn": "arn:aws:iam::750907156216:role/localdoby-service-role",
+        "aws_regions": [
+            "us-east-1"
+        ]
+    }
+}
