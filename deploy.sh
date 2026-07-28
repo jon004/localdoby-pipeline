@@ -58,20 +58,22 @@ fi
 
 ECR_REPO=$(python3 -c "import json; print(json.load(open('$DEPLOY_JSON'))['$PROFILE']['ecr_repository'])")
 REGIONS=$(python3 -c "import json; print(' '.join(json.load(open('$DEPLOY_JSON'))['$PROFILE']['aws_regions']))")
-IMAGE_TAG="latest"
+
+# Generate timestamp in YYYY.MM.DD.hh.mm,ss format
+TIMESTAMP_TAG=$(date +"%Y.%m.%d.%H.%M.%S")
+BASE_IMAGE_TAG="latest"
 
 if [[ "$PURGE_ENABLED" == true ]]; then
     echo "Purging build cache..."
     docker builder prune -a -f || error_exit "Failed to purge docker cache."
 fi
 
-# Build
+# Build (tag with both latest and timestamp)
 if [[ "$BUILD_ENABLED" == true ]]; then
     echo "Building image..."
-    docker build -t "${ECR_REPO}:${IMAGE_TAG}" . || error_exit "Build failed."
+    docker build -t "${ECR_REPO}:${BASE_IMAGE_TAG}" -t "${ECR_REPO}:${TIMESTAMP_TAG}" . || error_exit "Build failed."
 fi
 
-# Push
 # Push
 if [[ "$PUSH_ENABLED" == true ]]; then
     for region in $REGIONS; do
@@ -86,8 +88,11 @@ if [[ "$PUSH_ENABLED" == true ]]; then
         echo "Logging into $REGISTRY_URI..."
         aws ecr get-login-password --region "$region" | docker login --username AWS --password-stdin "$REGISTRY_URI"
 
-        # Tag and push using the established image name and 'latest' tag
-        docker tag "${ECR_REPO}:${IMAGE_TAG}" "${REGISTRY_URI}:${IMAGE_TAG}"
-        docker push "${REGISTRY_URI}:${IMAGE_TAG}"
+        # Tag and push both 'latest' and the timestamp tag
+        docker tag "${ECR_REPO}:${BASE_IMAGE_TAG}" "${REGISTRY_URI}:${BASE_IMAGE_TAG}"
+        docker push "${REGISTRY_URI}:${BASE_IMAGE_TAG}"
+
+        docker tag "${ECR_REPO}:${TIMESTAMP_TAG}" "${REGISTRY_URI}:${TIMESTAMP_TAG}"
+        docker push "${REGISTRY_URI}:${TIMESTAMP_TAG}"
     done
 fi
